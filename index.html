@@ -183,13 +183,17 @@ function stopRecording() {
   if (recorder && recorder.state === 'recording') {
     recorder.stop();
 
+    function stopRecording() {
+  if (recorder && recorder.state === 'recording') {
+    recorder.stop();
     document.getElementById('status').innerText =
       'جارٍ تجهيز التسجيل...';
   } else {
     document.getElementById('status').innerText =
       'لا يوجد تسجيل يعمل الآن';
   }
-}
+    }
+  
 
 function sendText() {
 
