@@ -4,62 +4,215 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>طوطو</title>
+
 <style>
-body{background:#17172b;color:white;font-family:Arial;text-align:center;padding:25px}
-.card{background:#292943;padding:20px;border-radius:20px;margin-top:20px}
-button,input,textarea,select{padding:13px;margin:8px;border-radius:12px;font-size:17px}
-button{background:#25c875;border:0;color:white}
-textarea{width:90%;height:90px}
+body {
+  background: #17172b;
+  color: white;
+  font-family: Arial;
+  text-align: center;
+  padding: 20px;
+}
+.card {
+  background: #292943;
+  padding: 20px;
+  border-radius: 20px;
+  margin-top: 20px;
+}
+button, input, textarea, select {
+  padding: 13px;
+  margin: 8px;
+  border-radius: 12px;
+  font-size: 17px;
+}
+button {
+  background: #25c875;
+  border: 0;
+  color: white;
+}
+textarea {
+  width: 90%;
+  height: 100px;
+}
+a {
+  color: #25c875;
+  display: block;
+  margin: 15px;
+  font-size: 18px;
+}
 </style>
 </head>
+
 <body>
+
 <h1>❤️ طوطو</h1>
 <p>أهلاً بابا، أنا طوطو مساعدتك الشخصية</p>
+
 <div class="card">
+
 <h3>اختيار الشخص</h3>
+
 <select id="person">
 <option>زوجتي</option>
 <option>ابني</option>
 <option>طوطو</option>
 </select>
+
 <textarea id="message" placeholder="اكتب رسالتك هنا"></textarea>
+
+<br>
+
 <button onclick="speak()">استمع للرسالة</button>
-<button onclick="record()">تسجيل صوتي</button>
-<button onclick="send()">إرسال عبر واتساب</button>
+
+<hr>
+
+<h3>التسجيل الصوتي</h3>
+
+<button onclick="startRecording()">بدء التسجيل</button>
+<button onclick="stopRecording()">إيقاف التسجيل</button>
+
+<a id="download" hidden>تنزيل التسجيل</a>
+
+<hr>
+
+<button onclick="sendText()">إرسال نص عبر واتساب</button>
+
 <p id="status">أنا جاهزة يا بابا ❤️</p>
+
 </div>
+
 <script>
-function speak(){
-let msg=document.getElementById('message').value;
-if(!msg)return alert('اكتب الرسالة أولاً');
-let u=new SpeechSynthesisUtterance(msg);
-u.lang='ar-SA';
-speechSynthesis.speak(u);
+
+function speak() {
+  let msg = document.getElementById('message').value;
+
+  if (!msg) {
+    alert('اكتب الرسالة أولاً');
+    return;
+  }
+
+  let u = new SpeechSynthesisUtterance(msg);
+  u.lang = 'ar-SA';
+  speechSynthesis.speak(u);
 }
-let recorder, chunks=[];
-async function record(){
-try{
-let stream=await navigator.mediaDevices.getUserMedia({audio:true});
-recorder=new MediaRecorder(stream);
-chunks=[];
-recorder.ondataavailable=e=>chunks.push(e.data);
-recorder.onstop=()=>{
-let blob=new Blob(chunks,{type:'audio/webm'});
-let url=URL.createObjectURL(blob);
-let a=document.createElement('a');
-a.href=url;a.download='toto-message.webm';a.click();
-document.getElementById('status').innerText='تم تسجيل الصوت وحفظه';
-};
-recorder.start();
-document.getElementById('status').innerText='جارٍ التسجيل... اضغط تسجيل صوتي مرة أخرى لإيقافه';
-}catch(e){alert('اسمح لطوطو باستخدام الميكروفون');}
+
+let recorder = null;
+let audioStream = null;
+let chunks = [];
+
+async function startRecording() {
+
+  if (recorder && recorder.state === 'recording') {
+    document.getElementById('status').innerText =
+      'التسجيل يعمل بالفعل يا بابا';
+    return;
+  }
+
+  try {
+
+    if (!navigator.mediaDevices ||
+        !navigator.mediaDevices.getUserMedia) {
+      alert('افتح طوطو من رابط HTTPS');
+      return;
+    }
+
+    audioStream =
+      await navigator.mediaDevices.getUserMedia({ audio: true });
+
+    chunks = [];
+
+    let options = {};
+
+    if (MediaRecorder.isTypeSupported('audio/webm;codecs=opus')) {
+      options.mimeType = 'audio/webm;codecs=opus';
+    } else if (MediaRecorder.isTypeSupported('audio/webm')) {
+      options.mimeType = 'audio/webm';
+    }
+
+    recorder = Object.keys(options).length
+      ? new MediaRecorder(audioStream, options)
+      : new MediaRecorder(audioStream);
+
+    recorder.ondataavailable = function(event) {
+      if (event.data && event.data.size > 0) {
+        chunks.push(event.data);
+      }
+    };
+
+    recorder.onstop = function() {
+
+      let blob = new Blob(chunks, {
+        type: recorder.mimeType || 'audio/webm'
+      });
+
+      let url = URL.createObjectURL(blob);
+
+      let download = document.getElementById('download');
+
+      download.href = url;
+      download.download = 'toto-message.webm';
+      download.textContent = 'تنزيل التسجيل';
+      download.hidden = false;
+
+      if (audioStream) {
+        audioStream.getTracks().forEach(track => track.stop());
+        audioStream = null;
+      }
+
+      document.getElementById('status').innerText =
+        'تم التسجيل بنجاح يا بابا ❤️';
+    };
+
+    recorder.start();
+
+    document.getElementById('download').hidden = true;
+
+    document.getElementById('status').innerText =
+      'جارٍ التسجيل... اضغط إيقاف التسجيل عند الانتهاء';
+
+  } catch (error) {
+
+    document.getElementById('status').innerText =
+      'لم يبدأ التسجيل. تأكد من السماح باستخدام الميكروفون';
+
+  }
 }
-function send(){
-let msg=document.getElementById('message').value;
-if(!msg)return alert('اكتب الرسالة أولاً');
-let phone=prompt('أدخل رقم واتساب مع رمز الدولة');
-if(phone)window.open('https://wa.me/'+phone.replace(/\D/g,'')+'?text='+encodeURIComponent(msg),'_blank');
+
+function stopRecording() {
+
+  if (recorder && recorder.state === 'recording') {
+    recorder.stop();
+
+    document.getElementById('status').innerText =
+      'جارٍ تجهيز التسجيل...';
+  } else {
+    document.getElementById('status').innerText =
+      'لا يوجد تسجيل يعمل الآن';
+  }
 }
+
+function sendText() {
+
+  let msg = document.getElementById('message').value;
+
+  if (!msg) {
+    alert('اكتب الرسالة أولاً');
+    return;
+  }
+
+  let phone = prompt('أدخل رقم واتساب مع رمز الدولة');
+
+  if (phone) {
+    window.open(
+      'https://wa.me/' +
+      phone.replace(/\D/g, '') +
+      '?text=' + encodeURIComponent(msg),
+      '_blank'
+    );
+  }
+}
+
 </script>
+
 </body>
 </html>
