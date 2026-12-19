@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="ar" dir="rtl">
 <head>
@@ -6,132 +7,203 @@
 <title>طوطو</title>
 
 <style>
+* { box-sizing: border-box; }
+
 body {
+  margin: 0;
+  padding: 20px;
   background: #17172b;
   color: white;
   font-family: Arial, sans-serif;
   text-align: center;
-  padding: 20px;
 }
+
 .card {
+  max-width: 500px;
+  margin: 20px auto;
+  padding: 22px;
   background: #292943;
-  padding: 20px;
   border-radius: 20px;
-  margin-top: 20px;
 }
-button, input, textarea, select {
-  padding: 13px;
-  margin: 8px;
+
+h1 { color: #f5c86b; }
+
+select, textarea, button {
+  width: 100%;
+  padding: 14px;
+  margin: 8px 0;
+  border: 0;
   border-radius: 12px;
   font-size: 17px;
 }
+
+select, textarea {
+  background: #fff;
+  color: #222;
+}
+
+textarea {
+  min-height: 110px;
+  resize: vertical;
+}
+
 button {
-  background: #25c875;
-  border: 0;
-  color: white;
+  background: #e8b957;
+  color: #17172b;
+  font-weight: bold;
   cursor: pointer;
 }
-textarea {
-  width: 90%;
-  height: 100px;
+
+button:disabled {
+  opacity: .45;
+  cursor: not-allowed;
 }
-a {
-  color: #25c875;
+
+.secondary { background: #7776b8; color: white; }
+.stop { background: #d65b5b; color: white; }
+.download {
   display: block;
-  margin: 15px;
-  font-size: 18px;
+  background: #3a9d75;
+  color: white;
+  padding: 14px;
+  margin-top: 12px;
+  border-radius: 12px;
+  text-decoration: none;
+  font-weight: bold;
+}
+
+#status {
+  margin: 15px 0;
+  padding: 12px;
+  background: #202039;
+  border-radius: 10px;
+  line-height: 1.7;
+}
+
+audio {
+  width: 100%;
+  margin-top: 15px;
+}
+
+.small {
+  color: #c8c8d8;
+  font-size: 13px;
+  line-height: 1.7;
 }
 </style>
 </head>
 
 <body>
 
-<h1>❤️ طوطو</h1>
-<p>أهلاً بابا، أنا طوطو مساعدتك الشخصية</p>
-
 <div class="card">
+  <h1>❤️ طوطو ❤️</h1>
+  <p>مساعدك الصوتي الشخصي</p>
 
-<h3>اختيار الشخص</h3>
+  <label for="person">اختر الشخص</label>
+  <select id="person">
+    <option>الزوجة</option>
+    <option>الابن</option>
+    <option>طوطو</option>
+  </select>
 
-<select id="person">
-  <option>زوجتي</option>
-  <option>ابني</option>
-  <option>طوطو</option>
-</select>
+  <textarea id="message" placeholder="اكتب رسالتك هنا..."></textarea>
 
-<textarea id="message" placeholder="اكتب رسالتك هنا"></textarea>
+  <button onclick="speakMessage()">🔊 استمع للرسالة</button>
 
-<br>
+  <hr>
 
-<button onclick="speak()">استمع للرسالة</button>
+  <h3>🎙️ التسجيل الصوتي</h3>
 
-<hr>
+  <button id="startBtn" onclick="startRecording()">
+    🎙️ بدء التسجيل
+  </button>
 
-<h3>التسجيل الصوتي</h3>
+  <button id="stopBtn" class="stop" onclick="stopRecording()" disabled>
+    ⏹️ إيقاف التسجيل
+  </button>
 
-<button onclick="startRecording()">بدء التسجيل</button>
-<button onclick="stopRecording()">إيقاف التسجيل</button>
+  <div id="status">جاهز للتسجيل</div>
 
-<a id="download" hidden>تنزيل التسجيل</a>
+  <audio id="audioPlayer" controls hidden></audio>
 
-<hr>
+  <a id="download" class="download" hidden>
+    ⬇️ تنزيل التسجيل
+  </a>
 
-<button onclick="sendText()">إرسال نص عبر واتساب</button>
+  <hr>
 
-<p id="status">أنا جاهزة يا بابا ❤️</p>
+  <button class="secondary" onclick="sendWhatsApp()">
+    إرسال الرسالة عبر واتساب
+  </button>
 
+  <p class="small">
+    يسمح المتصفح باستخدام الميكروفون عند بدء التسجيل.
+    التسجيل الصوتي يُحفظ على جهازك بعد تنزيله.
+  </p>
 </div>
 
 <script>
+let recorder = null;
+let stream = null;
+let chunks = [];
+let recordingUrl = null;
 
-function speak() {
-  let msg = document.getElementById('message').value;
+const statusBox = document.getElementById("status");
+const startBtn = document.getElementById("startBtn");
+const stopBtn = document.getElementById("stopBtn");
+const audioPlayer = document.getElementById("audioPlayer");
+const downloadLink = document.getElementById("download");
 
-  if (!msg) {
-    alert('اكتب الرسالة أولاً');
+function setStatus(message) {
+  statusBox.textContent = message;
+}
+
+function speakMessage() {
+  const message = document.getElementById("message").value.trim();
+
+  if (!message) {
+    setStatus("اكتب الرسالة أولاً.");
     return;
   }
 
-  let u = new SpeechSynthesisUtterance(msg);
-  u.lang = 'ar-SA';
-  speechSynthesis.speak(u);
+  if (!("speechSynthesis" in window)) {
+    setStatus("المتصفح لا يدعم القراءة الصوتية.");
+    return;
+  }
+
+  window.speechSynthesis.cancel();
+
+  const speech = new SpeechSynthesisUtterance(message);
+  speech.lang = "ar-SA";
+  speech.rate = 0.9;
+
+  window.speechSynthesis.speak(speech);
+  setStatus("جارٍ قراءة الرسالة...");
 }
 
-let recorder = null;
-let audioStream = null;
-let chunks = [];
-
 async function startRecording() {
-
-  if (recorder && recorder.state === 'recording') {
-    document.getElementById('status').innerText =
-      'التسجيل يعمل بالفعل يا بابا';
+  if (!navigator.mediaDevices ||
+      !navigator.mediaDevices.getUserMedia ||
+      !window.MediaRecorder) {
+    setStatus("التسجيل غير مدعوم في هذا المتصفح. افتح الصفحة عبر Chrome.");
     return;
   }
 
   try {
-    if (!navigator.mediaDevices ||
-        !navigator.mediaDevices.getUserMedia) {
-      alert('افتح طوطو من رابط HTTPS');
-      return;
-    }
-
-    audioStream =
-      await navigator.mediaDevices.getUserMedia({ audio: true });
+    stream = await navigator.mediaDevices.getUserMedia({
+      audio: true
+    });
 
     chunks = [];
 
     let options = {};
-
-    if (MediaRecorder.isTypeSupported('audio/webm;codecs=opus')) {
-      options.mimeType = 'audio/webm;codecs=opus';
-    } else if (MediaRecorder.isTypeSupported('audio/webm')) {
-      options.mimeType = 'audio/webm';
+    if (MediaRecorder.isTypeSupported("audio/webm;codecs=opus")) {
+      options.mimeType = "audio/webm;codecs=opus";
+    } else if (MediaRecorder.isTypeSupported("audio/webm")) {
+      options.mimeType = "audio/webm";
     }
 
-    recorder = Object.keys(options).length
-      ? new MediaRecorder(audioStream, options)
-      : new MediaRecorder(audioStream);
+    recorder = new MediaRecorder(stream, options);
 
     recorder.ondataavailable = function(event) {
       if (event.data && event.data.size > 0) {
@@ -140,70 +212,97 @@ async function startRecording() {
     };
 
     recorder.onstop = function() {
-      let blob = new Blob(chunks, {
-        type: recorder.mimeType || 'audio/webm'
-      });
+      const mimeType = recorder.mimeType || "audio/webm";
+      const blob = new Blob(chunks, { type: mimeType });
 
-      let url = URL.createObjectURL(blob);
-      let download = document.getElementById('download');
-
-      download.href = url;
-      download.download = 'toto-message.webm';
-      download.textContent = 'تنزيل التسجيل';
-      download.hidden = false;
-
-      if (audioStream) {
-        audioStream.getTracks().forEach(track => track.stop());
-        audioStream = null;
+      if (recordingUrl) {
+        URL.revokeObjectURL(recordingUrl);
       }
 
-      document.getElementById('status').innerText =
-        'تم التسجيل بنجاح يا بابا ❤️';
+      recordingUrl = URL.createObjectURL(blob);
+
+      audioPlayer.src = recordingUrl;
+      audioPlayer.hidden = false;
+
+      downloadLink.href = recordingUrl;
+      downloadLink.download = "toto-recording.webm";
+      downloadLink.hidden = false;
+
+      if (stream) {
+        stream.getTracks().forEach(track => track.stop());
+        stream = null;
+      }
+
+      startBtn.disabled = false;
+      stopBtn.disabled = true;
+
+      setStatus("تم التسجيل بنجاح! يمكنك الاستماع أو تنزيل التسجيل.");
+    };
+
+    recorder.onerror = function() {
+      setStatus("حدث خطأ أثناء التسجيل. حاول مرة أخرى.");
     };
 
     recorder.start();
 
-    document.getElementById('download').hidden = true;
-    document.getElementById('status').innerText =
-      'جارٍ التسجيل... اضغط إيقاف التسجيل عند الانتهاء';
+    startBtn.disabled = true;
+    stopBtn.disabled = false;
+    downloadLink.hidden = true;
+    audioPlayer.hidden = true;
 
+    setStatus("🔴 التسجيل يعمل الآن...");
   } catch (error) {
-    document.getElementById('status').innerText =
-      'لم يبدأ التسجيل. تأكد من السماح باستخدام الميكروفون';
+    if (stream) {
+      stream.getTracks().forEach(track => track.stop());
+      stream = null;
+    }
+
+    startBtn.disabled = false;
+    stopBtn.disabled = true;
+
+    if (error.name === "NotAllowedError" ||
+        error.name === "PermissionDeniedError") {
+      setStatus("لم تسمح للصفحة باستخدام الميكروفون. اسمح بالوصول إليه من إعدادات المتصفح.");
+    } else if (error.name === "NotFoundError") {
+      setStatus("لم يتم العثور على ميكروفون.");
+    } else {
+      setStatus("تعذر بدء التسجيل: " + error.message);
+    }
   }
 }
 
 function stopRecording() {
-  if (recorder && recorder.state === 'recording') {
+  if (recorder && recorder.state === "recording") {
     recorder.stop();
-    document.getElementById('status').innerText =
-      'جارٍ تجهيز التسجيل...';
+    stopBtn.disabled = true;
+    setStatus("جارٍ تجهيز التسجيل...");
   } else {
-    document.getElementById('status').innerText =
-      'لا يوجد تسجيل يعمل الآن';
+    setStatus("لا يوجد تسجيل يعمل الآن.");
   }
 }
 
-function sendText() {
-  let msg = document.getElementById('message').value;
+function sendWhatsApp() {
+  const person = document.getElementById("person").value;
+  const message = document.getElementById("message").value.trim();
 
-  if (!msg) {
-    alert('اكتب الرسالة أولاً');
+  if (!message) {
+    setStatus("اكتب رسالة قبل الإرسال.");
     return;
   }
 
-  let phone = prompt('أدخل رقم واتساب مع رمز الدولة');
-
-  if (phone) {
-    window.open(
-      'https://wa.me/' +
-      phone.replace(/\D/g, '') +
-      '?text=' + encodeURIComponent(msg),
-      '_blank'
-    );
-  }
+  const text = encodeURIComponent("إلى " + person + ":\n" + message);
+  window.open("https://wa.me/?text=" + text, "_blank");
 }
 
+window.addEventListener("beforeunload", function() {
+  if (recordingUrl) {
+    URL.revokeObjectURL(recordingUrl);
+  }
+
+  if (stream) {
+    stream.getTracks().forEach(track => track.stop());
+  }
+});
 </script>
 
 </body>
