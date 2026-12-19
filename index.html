@@ -9,7 +9,7 @@
 body {
   background: #17172b;
   color: white;
-  font-family: Arial;
+  font-family: Arial, sans-serif;
   text-align: center;
   padding: 20px;
 }
@@ -29,6 +29,7 @@ button {
   background: #25c875;
   border: 0;
   color: white;
+  cursor: pointer;
 }
 textarea {
   width: 90%;
@@ -53,9 +54,9 @@ a {
 <h3>اختيار الشخص</h3>
 
 <select id="person">
-<option>زوجتي</option>
-<option>ابني</option>
-<option>طوطو</option>
+  <option>زوجتي</option>
+  <option>ابني</option>
+  <option>طوطو</option>
 </select>
 
 <textarea id="message" placeholder="اكتب رسالتك هنا"></textarea>
@@ -109,7 +110,6 @@ async function startRecording() {
   }
 
   try {
-
     if (!navigator.mediaDevices ||
         !navigator.mediaDevices.getUserMedia) {
       alert('افتح طوطو من رابط HTTPS');
@@ -140,13 +140,11 @@ async function startRecording() {
     };
 
     recorder.onstop = function() {
-
       let blob = new Blob(chunks, {
         type: recorder.mimeType || 'audio/webm'
       });
 
       let url = URL.createObjectURL(blob);
-
       let download = document.getElementById('download');
 
       download.href = url;
@@ -166,24 +164,16 @@ async function startRecording() {
     recorder.start();
 
     document.getElementById('download').hidden = true;
-
     document.getElementById('status').innerText =
       'جارٍ التسجيل... اضغط إيقاف التسجيل عند الانتهاء';
 
   } catch (error) {
-
     document.getElementById('status').innerText =
       'لم يبدأ التسجيل. تأكد من السماح باستخدام الميكروفون';
-
   }
 }
 
 function stopRecording() {
-
-  if (recorder && recorder.state === 'recording') {
-    recorder.stop();
-
-    function stopRecording() {
   if (recorder && recorder.state === 'recording') {
     recorder.stop();
     document.getElementById('status').innerText =
@@ -192,11 +182,9 @@ function stopRecording() {
     document.getElementById('status').innerText =
       'لا يوجد تسجيل يعمل الآن';
   }
-    }
-  
+}
 
 function sendText() {
-
   let msg = document.getElementById('message').value;
 
   if (!msg) {
