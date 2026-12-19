@@ -5,26 +5,61 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>طوطو</title>
 <style>
-body {
-  background: #17172b;
-  color: white;
-  font-family: Arial;
-  text-align: center;
-  padding: 30px;
-}
-button {
-  padding: 16px;
-  margin: 10px;
-  border: 0;
-  border-radius: 15px;
-  font-size: 18px;
-}
+body{background:#17172b;color:white;font-family:Arial;text-align:center;padding:25px}
+.card{background:#292943;padding:20px;border-radius:20px;margin-top:20px}
+button,input,textarea,select{padding:13px;margin:8px;border-radius:12px;font-size:17px}
+button{background:#25c875;border:0;color:white}
+textarea{width:90%;height:90px}
 </style>
 </head>
 <body>
 <h1>❤️ طوطو</h1>
 <p>أهلاً بابا، أنا طوطو مساعدتك الشخصية</p>
-<button onclick="alert('أهلاً بابا ❤️')">تحدث مع طوطو</button>
-<button onclick="alert('قريباً سنضيف تسجيل الصوت')">تسجيل رسالة صوتية</button>
+<div class="card">
+<h3>اختيار الشخص</h3>
+<select id="person">
+<option>زوجتي</option>
+<option>ابني</option>
+<option>طوطو</option>
+</select>
+<textarea id="message" placeholder="اكتب رسالتك هنا"></textarea>
+<button onclick="speak()">استمع للرسالة</button>
+<button onclick="record()">تسجيل صوتي</button>
+<button onclick="send()">إرسال عبر واتساب</button>
+<p id="status">أنا جاهزة يا بابا ❤️</p>
+</div>
+<script>
+function speak(){
+let msg=document.getElementById('message').value;
+if(!msg)return alert('اكتب الرسالة أولاً');
+let u=new SpeechSynthesisUtterance(msg);
+u.lang='ar-SA';
+speechSynthesis.speak(u);
+}
+let recorder, chunks=[];
+async function record(){
+try{
+let stream=await navigator.mediaDevices.getUserMedia({audio:true});
+recorder=new MediaRecorder(stream);
+chunks=[];
+recorder.ondataavailable=e=>chunks.push(e.data);
+recorder.onstop=()=>{
+let blob=new Blob(chunks,{type:'audio/webm'});
+let url=URL.createObjectURL(blob);
+let a=document.createElement('a');
+a.href=url;a.download='toto-message.webm';a.click();
+document.getElementById('status').innerText='تم تسجيل الصوت وحفظه';
+};
+recorder.start();
+document.getElementById('status').innerText='جارٍ التسجيل... اضغط تسجيل صوتي مرة أخرى لإيقافه';
+}catch(e){alert('اسمح لطوطو باستخدام الميكروفون');}
+}
+function send(){
+let msg=document.getElementById('message').value;
+if(!msg)return alert('اكتب الرسالة أولاً');
+let phone=prompt('أدخل رقم واتساب مع رمز الدولة');
+if(phone)window.open('https://wa.me/'+phone.replace(/\D/g,'')+'?text='+encodeURIComponent(msg),'_blank');
+}
+</script>
 </body>
 </html>
